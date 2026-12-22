@@ -2,7 +2,10 @@ import { conqueror, conquestBonusFor, isConquest } from '../lib/conquest';
 import { yearCrossed, yearReached } from '../lib/year';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import { GameResultRegistry } from '@civ-clone/core-turn-based-game/GameResultRegistry';
+import CountsForConquest from '../Rules/CountsForConquest';
+import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { PlayerRegistry } from '@civ-clone/core-player/PlayerRegistry';
 import { PlayerWorldRegistry } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { Year } from '@civ-clone/core-game-year/Year';
@@ -101,6 +104,52 @@ describe('conquest', (): void => {
       )
     ).null;
     expect(conquestBonusFor(first, results(null), worlds(first), bonus)).null;
+  });
+});
+
+describe('CountsForConquest', (): void => {
+  const winner = player(),
+    beaten = player(),
+    small = player(),
+    rules = new RuleRegistry();
+
+  rules.register(
+    new CountsForConquest(
+      new Effect((other: Player): boolean => other !== small)
+    )
+  );
+
+  it('should let a game be won with one who doesn’t count still in it', (): void => {
+    expect(
+      isConquest(players(small, winner), worlds(small, winner, beaten), rules)
+    ).true;
+    expect(conqueror(players(small, winner), rules)).equal(winner);
+    // With every one counting, two are left.
+    expect(
+      isConquest(
+        players(small, winner),
+        worlds(small, winner, beaten),
+        new RuleRegistry()
+      )
+    ).false;
+  });
+
+  it('should be no conquest when only one who doesn’t count is left, or was the only other', (): void => {
+    expect(isConquest(players(small), worlds(small, winner, beaten), rules))
+      .false;
+    expect(isConquest(players(winner), worlds(small, winner), rules)).false;
+  });
+
+  it('should leave them out of the opponents the bonus counts', (): void => {
+    expect(
+      conquestBonusFor(
+        winner,
+        results({ reason: 'conquest', winner, turn: 50 }),
+        worlds(small, winner, beaten),
+        (turn: number, opponents: number): number => opponents,
+        rules
+      )
+    ).equal(1);
   });
 });
 
